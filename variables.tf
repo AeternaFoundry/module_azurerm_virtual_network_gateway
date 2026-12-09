@@ -44,6 +44,11 @@ Optional:
             - type (required)
             - value (required)
         - priority (optional)
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - read (optional)
+        - update (optional)
     - vpn_client_configuration (block):
         - aad_audience (optional)
         - aad_issuer (optional)
@@ -126,6 +131,12 @@ EOT
       }))
       priority = optional(number)
     })))
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      read   = optional(string)
+      update = optional(string)
+    }))
     vpn_client_configuration = optional(object({
       aad_audience  = optional(string)
       aad_issuer    = optional(string)
