@@ -89,20 +89,20 @@ EOT
     resource_group_name                   = string
     sku                                   = string
     type                                  = string
-    tags                                  = optional(map(string))
-    remote_vnet_traffic_enabled           = optional(bool)
-    private_ip_address_enabled            = optional(bool)
-    minimum_scale_unit                    = optional(number)
-    maximum_scale_unit                    = optional(number)
-    ip_sec_replay_protection_enabled      = optional(bool)
+    active_active                         = optional(bool)
+    bgp_enabled                           = optional(bool)
+    bgp_route_translation_for_nat_enabled = optional(bool)
+    default_local_network_gateway_id      = optional(string)
     dns_forwarding_enabled                = optional(bool)
     edge_zone                             = optional(string)
-    virtual_wan_traffic_enabled           = optional(bool)
-    default_local_network_gateway_id      = optional(string)
-    bgp_route_translation_for_nat_enabled = optional(bool)
-    bgp_enabled                           = optional(bool)
-    active_active                         = optional(bool)
     generation                            = optional(string)
+    ip_sec_replay_protection_enabled      = optional(bool)
+    maximum_scale_unit                    = optional(number)
+    minimum_scale_unit                    = optional(number)
+    private_ip_address_enabled            = optional(bool)
+    remote_vnet_traffic_enabled           = optional(bool)
+    tags                                  = optional(map(string))
+    virtual_wan_traffic_enabled           = optional(bool)
     vpn_type                              = optional(string)
     ip_configuration = list(object({
       name                          = optional(string)
@@ -243,10 +243,18 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.virtual_network_gateways : (
+        length(trimspace(v.location)) > 0
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.virtual_network_gateways : (
         contains(["ExpressRoute", "Vpn"], v.type)
       )
     ])
-    error_message = "must be one of: ExpressRoute, Vpn"
+    error_message = "must be one of: \"ExpressRoute\", \"Vpn\""
   }
   validation {
     condition = alltrue([
@@ -254,7 +262,7 @@ EOT
         v.vpn_type == null || (contains(["PolicyBased", "RouteBased"], v.vpn_type))
       )
     ])
-    error_message = "must be one of: PolicyBased, RouteBased"
+    error_message = "must be one of: \"PolicyBased\", \"RouteBased\""
   }
   validation {
     condition = alltrue([
@@ -270,7 +278,7 @@ EOT
         (contains(["Basic"], v.sku)) || (contains(["Basic", "Standard", "HighPerformance", "VpnGw1", "VpnGw2", "VpnGw3", "VpnGw1AZ", "VpnGw2AZ", "VpnGw3AZ"], v.sku)) || (contains(["VpnGw2", "VpnGw3", "VpnGw4", "VpnGw5", "VpnGw2AZ", "VpnGw3AZ", "VpnGw4AZ", "VpnGw5AZ"], v.sku)) || (contains(["Standard", "HighPerformance", "UltraPerformance", "ErGw1AZ", "ErGw2AZ", "ErGw3AZ", "ErGwScale"], v.sku))
       )
     ])
-    error_message = "any of: must be one of: Basic; must be one of: Basic, Standard, HighPerformance, VpnGw1, VpnGw2, VpnGw3, VpnGw1AZ, VpnGw2AZ, VpnGw3AZ; must be one of: VpnGw2, VpnGw3, VpnGw4, VpnGw5, VpnGw2AZ, VpnGw3AZ, VpnGw4AZ, VpnGw5AZ; must be one of: Standard, HighPerformance, UltraPerformance, ErGw1AZ, ErGw2AZ, ErGw3AZ, ErGwScale"
+    error_message = "any of: must be one of: \"Basic\"; must be one of: \"Basic\", \"Standard\", \"HighPerformance\", \"VpnGw1\", \"VpnGw2\", \"VpnGw3\", \"VpnGw1AZ\", \"VpnGw2AZ\", \"VpnGw3AZ\"; must be one of: \"VpnGw2\", \"VpnGw3\", \"VpnGw4\", \"VpnGw5\", \"VpnGw2AZ\", \"VpnGw3AZ\", \"VpnGw4AZ\", \"VpnGw5AZ\"; must be one of: \"Standard\", \"HighPerformance\", \"UltraPerformance\", \"ErGw1AZ\", \"ErGw2AZ\", \"ErGw3AZ\", \"ErGwScale\""
   }
   validation {
     condition = alltrue([
@@ -278,7 +286,7 @@ EOT
         v.generation == null || (contains(["Generation1", "Generation2", "None"], v.generation))
       )
     ])
-    error_message = "must be one of: Generation1, Generation2, None"
+    error_message = "must be one of: \"Generation1\", \"Generation2\", \"None\""
   }
   validation {
     condition = alltrue([
@@ -286,7 +294,15 @@ EOT
         alltrue([for item in v.ip_configuration : (item.private_ip_address_allocation == null || (contains(["Dynamic", "Static"], item.private_ip_address_allocation)))])
       )
     ])
-    error_message = "must be one of: Dynamic, Static"
+    error_message = "must be one of: \"Dynamic\", \"Static\""
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.virtual_network_gateways : (
+        alltrue([for item in v.ip_configuration : (item.public_ip_address_id == null || (can(regex("^(/[^/]+/[^/]+)+$", item.public_ip_address_id))))])
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
   }
   validation {
     condition = alltrue([
@@ -302,7 +318,7 @@ EOT
         v.policy_group == null || alltrue([for item in v.policy_group : (alltrue([for item in item.policy_member : (contains(["AADGroupId", "CertificateGroupId", "RadiusAzureGroupId"], item.type))]))])
       )
     ])
-    error_message = "must be one of: AADGroupId, CertificateGroupId, RadiusAzureGroupId"
+    error_message = "must be one of: \"AADGroupId\", \"CertificateGroupId\", \"RadiusAzureGroupId\""
   }
   validation {
     condition = alltrue([
@@ -342,7 +358,7 @@ EOT
         v.vpn_client_configuration == null || (v.vpn_client_configuration.ipsec_policy == null || (contains(["DHGroup1", "DHGroup14", "DHGroup2", "DHGroup24", "DHGroup2048", "ECP384", "ECP256", "None"], v.vpn_client_configuration.ipsec_policy.dh_group)))
       )
     ])
-    error_message = "must be one of: DHGroup1, DHGroup14, DHGroup2, DHGroup24, DHGroup2048, ECP384, ECP256, None"
+    error_message = "must be one of: \"DHGroup1\", \"DHGroup14\", \"DHGroup2\", \"DHGroup24\", \"DHGroup2048\", \"ECP384\", \"ECP256\", \"None\""
   }
   validation {
     condition = alltrue([
@@ -350,7 +366,7 @@ EOT
         v.vpn_client_configuration == null || (v.vpn_client_configuration.ipsec_policy == null || (contains(["AES192", "AES128", "AES256", "DES", "DES3", "GCMAES128", "GCMAES256"], v.vpn_client_configuration.ipsec_policy.ike_encryption)))
       )
     ])
-    error_message = "must be one of: AES192, AES128, AES256, DES, DES3, GCMAES128, GCMAES256"
+    error_message = "must be one of: \"AES192\", \"AES128\", \"AES256\", \"DES\", \"DES3\", \"GCMAES128\", \"GCMAES256\""
   }
   validation {
     condition = alltrue([
@@ -358,7 +374,7 @@ EOT
         v.vpn_client_configuration == null || (v.vpn_client_configuration.ipsec_policy == null || (contains(["GCMAES128", "GCMAES256", "MD5", "SHA1", "SHA384", "SHA256"], v.vpn_client_configuration.ipsec_policy.ike_integrity)))
       )
     ])
-    error_message = "must be one of: GCMAES128, GCMAES256, MD5, SHA1, SHA384, SHA256"
+    error_message = "must be one of: \"GCMAES128\", \"GCMAES256\", \"MD5\", \"SHA1\", \"SHA384\", \"SHA256\""
   }
   validation {
     condition = alltrue([
@@ -366,7 +382,7 @@ EOT
         v.vpn_client_configuration == null || (v.vpn_client_configuration.ipsec_policy == null || (contains(["AES192", "AES128", "AES256", "DES", "DES3", "GCMAES192", "GCMAES128", "GCMAES256", "None"], v.vpn_client_configuration.ipsec_policy.ipsec_encryption)))
       )
     ])
-    error_message = "must be one of: AES192, AES128, AES256, DES, DES3, GCMAES192, GCMAES128, GCMAES256, None"
+    error_message = "must be one of: \"AES192\", \"AES128\", \"AES256\", \"DES\", \"DES3\", \"GCMAES192\", \"GCMAES128\", \"GCMAES256\", \"None\""
   }
   validation {
     condition = alltrue([
@@ -374,7 +390,7 @@ EOT
         v.vpn_client_configuration == null || (v.vpn_client_configuration.ipsec_policy == null || (contains(["GCMAES192", "GCMAES128", "GCMAES256", "MD5", "SHA1", "SHA256"], v.vpn_client_configuration.ipsec_policy.ipsec_integrity)))
       )
     ])
-    error_message = "must be one of: GCMAES192, GCMAES128, GCMAES256, MD5, SHA1, SHA256"
+    error_message = "must be one of: \"GCMAES192\", \"GCMAES128\", \"GCMAES256\", \"MD5\", \"SHA1\", \"SHA256\""
   }
   validation {
     condition = alltrue([
@@ -382,7 +398,7 @@ EOT
         v.vpn_client_configuration == null || (v.vpn_client_configuration.ipsec_policy == null || (contains(["ECP384", "ECP256", "None", "PFSMM", "PFS1", "PFS14", "PFS2", "PFS24", "PFS2048"], v.vpn_client_configuration.ipsec_policy.pfs_group)))
       )
     ])
-    error_message = "must be one of: ECP384, ECP256, None, PFSMM, PFS1, PFS14, PFS2, PFS24, PFS2048"
+    error_message = "must be one of: \"ECP384\", \"ECP256\", \"None\", \"PFSMM\", \"PFS1\", \"PFS14\", \"PFS2\", \"PFS24\", \"PFS2048\""
   }
   validation {
     condition = alltrue([
@@ -422,7 +438,7 @@ EOT
         v.vpn_client_configuration == null || (v.vpn_client_configuration.vpn_auth_types == null || (alltrue([for x in v.vpn_client_configuration.vpn_auth_types : contains(["AAD", "Certificate", "Radius"], x)])))
       )
     ])
-    error_message = "must be one of: AAD, Certificate, Radius"
+    error_message = "must be one of: \"AAD\", \"Certificate\", \"Radius\""
   }
   validation {
     condition = alltrue([
@@ -430,7 +446,7 @@ EOT
         v.vpn_client_configuration == null || (v.vpn_client_configuration.vpn_client_protocols == null || (alltrue([for x in v.vpn_client_configuration.vpn_client_protocols : contains(["IkeV2", "OpenVPN", "SSTP"], x)])))
       )
     ])
-    error_message = "must be one of: IkeV2, OpenVPN, SSTP"
+    error_message = "must be one of: \"IkeV2\", \"OpenVPN\", \"SSTP\""
   }
   validation {
     condition = alltrue([
@@ -439,6 +455,14 @@ EOT
       )
     ])
     error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.virtual_network_gateways : (
+        v.default_local_network_gateway_id == null || (can(regex("^(/[^/]+/[^/]+)+$", v.default_local_network_gateway_id)))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
   }
   validation {
     condition = alltrue([
@@ -464,6 +488,6 @@ EOT
     ])
     error_message = "[from tags.Validate: invalid when len(value) > 50]"
   }
-  # Note: 18 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
+  # Note: 13 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
