@@ -307,6 +307,14 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.virtual_network_gateways : (
+        v.policy_group == null || alltrue([for item in v.policy_group : (can(regex("^[a-zA-Z][a-zA-Z.\\-_]{0,78}[a-zA-Z_]{0,1}$", item.name)))])
+      )
+    ])
+    error_message = "must be between 1 and 80 characters in length, must begin with a letter, end with a letter or underscore and contain only letters, periods, underscores and hyphens"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.virtual_network_gateways : (
         v.policy_group == null || alltrue([for item in v.policy_group : (alltrue([for item in item.policy_member : (length(item.name) > 0)]))])
       )
     ])
@@ -343,6 +351,14 @@ EOT
       )
     ])
     error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.virtual_network_gateways : (
+        v.vpn_client_configuration == null || (v.vpn_client_configuration.virtual_network_gateway_client_connection == null || alltrue([for item in v.vpn_client_configuration.virtual_network_gateway_client_connection : (alltrue([for x in item.policy_group_names : can(regex("^[a-zA-Z][a-zA-Z.\\-_]{0,78}[a-zA-Z_]{0,1}$", x))]))]))
+      )
+    ])
+    error_message = "must be between 1 and 80 characters in length, must begin with a letter, end with a letter or underscore and contain only letters, periods, underscores and hyphens"
   }
   validation {
     condition = alltrue([
@@ -488,6 +504,6 @@ EOT
     ])
     error_message = "[from tags.Validate: invalid when len(value) > 50]"
   }
-  # Note: 13 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
+  # Note: 11 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
